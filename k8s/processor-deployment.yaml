@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dvip-processor
+  labels:
+    app: dvip-processor
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: dvip-processor
+  template:
+    metadata:
+      labels:
+        app: dvip-processor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: processor
+          image: dvip-processor:latest
+          ports:
+            - containerPort: 9090
+          env:
+            - name: KAFKA_BROKERS
+              value: "kafka:9092"
+            - name: REDIS_ADDR
+              value: "redis:6379"
+            - name: AI_SERVICE_ADDR
+              value: "ai-service:8000"
+            - name: WORKER_COUNT
+              value: "20"
+            - name: CAMERA_COUNT
+              value: "50"
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "128Mi"
+            limits:
+              cpu: "1000m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 9090
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dvip-processor
+spec:
+  selector:
+    app: dvip-processor
+  ports:
+    - port: 9090
+      targetPort: 9090
